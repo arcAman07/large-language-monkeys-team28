@@ -129,7 +129,7 @@ def agent(arm: str, repo: Path, index: Path, trajectory: Path):
 
     model = MODELS[arm]
     workspace = Workspace.from_dirs(
-        repo_dir=str(repo), index_dir=str(index), max_file_context_tokens=4000,
+        repo_dir=str(repo), index_dir=str(index), max_file_context_tokens=16000,
     )
     transitions = search_and_code_transitions(
         global_params={"model": model, "temperature": TEMPERATURE, "max_tokens": MAX_OUTPUT_TOKENS},

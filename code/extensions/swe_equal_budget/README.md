@@ -2,7 +2,7 @@
 
 This implements slide 24, idea 2. Both arms in the fresh protocol start from the same base commit per issue, use the paper's Moatless search/identify/relevance/plan/edit flow, and share a dollar cap and Voyage retrieval index. The archived results give an initial comparison across price caps on the historical data. [Paper setup](https://arxiv.org/html/2407.21787v3#A2), [Moatless source and evaluations](https://github.com/aorwall/moatless-tools/tree/a1017b78e3e69e7d205b1a3faa83a7d19fce3fa6)
 
-The retrospective is complete. The 20-issue pilot is awaiting access to Voyage retrieval and a working Docker engine for grading.
+The retrospective is complete. The 20-issue pilot is awaiting access to Voyage retrieval. A smoke test in a local Linux Docker VM regraded a released GPT-4o patch for `mwaskom__seaborn-3190` and resolved it with the pinned evaluator. The smoke test reused a published patch and spent $0 on model APIs. [Official smoke-test output](results/grader_smoke.json)
 
 ## Recorded results
 
