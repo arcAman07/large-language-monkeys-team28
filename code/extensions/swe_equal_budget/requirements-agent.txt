@@ -1,0 +1,12 @@
+moatless @ https://github.com/aorwall/moatless-tools/archive/a1017b78e3e69e7d205b1a3faa83a7d19fce3fa6.tar.gz
+# PyPI removed 1.40.17. The original release tag is available in Git.
+litellm @ https://github.com/BerriAI/litellm/archive/d96ffe807534f1633645be2c25cb3cff8c896481.tar.gz
+tree-sitter-python @ https://github.com/tree-sitter/tree-sitter-python/archive/0f9047c857ed0990931b1f899c7d3bf403703147.tar.gz ; platform_system == 'Darwin' and platform_machine == 'arm64'
+# Match the legacy SDK interfaces pinned by Moatless's Poetry lock.
+httpx==0.27.0
+huggingface-hub==0.23.4
+llama-index-core==0.10.44
+pydantic==2.7.4
+pytest==8.2.2
+tenacity==8.4.1
+voyageai==0.1.7

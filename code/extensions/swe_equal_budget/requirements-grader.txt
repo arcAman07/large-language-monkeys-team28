@@ -1,0 +1,5 @@
+swebench==3.0.1
+modal==0.72.56
+docker==7.1.0
+huggingface-hub==0.27.1
+datasets==3.2.0

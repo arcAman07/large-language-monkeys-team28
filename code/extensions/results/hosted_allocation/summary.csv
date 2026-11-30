@@ -1,0 +1,4 @@
+attempts,max_tokens_per_attempt,problems,oracle_coverage,majority_accuracy,unparseable_rate,mean_completion_tokens,mean_prompt_tokens,cost_usd
+1,384,20,1,1,0,127.15,911.3,0.0042597
+2,192,20,0.95,0.95,0.1,240.15,1822.6,0.008349599999999999
+4,96,20,0.45,0.45,0.65,364.6,3645.2,0.015310800000000003

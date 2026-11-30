@@ -1,0 +1,6 @@
+-r requirements.txt
+scipy==1.13.1
+pyarrow==21.0.0
+fsspec==2023.10.0
+aiohttp==3.9.5
+tokenizers==0.21.2

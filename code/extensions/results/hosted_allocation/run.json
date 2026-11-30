@@ -1,0 +1,19 @@
+{
+  "backend": "openai",
+  "model": "gpt-4o-mini-2024-07-18",
+  "source_sha256": "174ca340c8208b053403ff814b2f432456055a88a9b27de40628c89ff28ddf9e",
+  "seed": 28,
+  "limit": 20,
+  "allocations": [
+    1,
+    2,
+    4
+  ],
+  "decode_tokens": 384,
+  "prompt_style": "chat",
+  "price_usd_per_million": {
+    "prompt": 0.15,
+    "completion": 0.6
+  },
+  "cost_basis": "token usage at standard list rates"
+}

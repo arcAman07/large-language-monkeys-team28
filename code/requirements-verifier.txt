@@ -1,0 +1,6 @@
+-r requirements.txt
+torch==2.8.0
+transformers==4.53.3
+tokenizers==0.21.2
+safetensors==0.5.3
+huggingface-hub==0.33.4

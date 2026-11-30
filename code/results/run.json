@@ -1,0 +1,32 @@
+{
+  "source_sha256": "0e334c7010a2eb39ab0aaf38cdd196da0b6219a95fd69f82d35b8f51e46ed765",
+  "pool_sha256": "cbf3c070b7a40ad63cde2e596b36f01779ff5f9b69fa92bb120b6b608aea228b",
+  "pool_seed": 28,
+  "pool_size": 32,
+  "scores_sha256": "82071e61124abc147761956dfd6c80d15cc4a0fb7189de0b5cb9c1fd631a3f17",
+  "verifier": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "system": "You verify solutions to grade-school math problems.",
+    "prompt": "Problem:\n{question}\n\nCandidate solution:\n{solution}\n\nDoes the solution correctly solve the problem, including its arithmetic and interpretation of the question? Answer with exactly Yes or No.",
+    "torch": "2.8.0",
+    "transformers": "4.53.3",
+    "device": "mps",
+    "dtype": "torch.bfloat16",
+    "batch_size": 16
+  },
+  "budgets": [
+    256,
+    512,
+    1024
+  ],
+  "generator_cost_per_token": 8000,
+  "verifier_cost_per_token": 1540,
+  "repeats": 100,
+  "replay_seed": 2026,
+  "bootstrap_seed": 2027,
+  "bootstrap_draws": 5000,
+  "python": "3.11.8",
+  "numpy": "1.26.4",
+  "matplotlib": "3.10.8"
+}

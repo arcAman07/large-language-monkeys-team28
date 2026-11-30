@@ -1,0 +1,4 @@
+model,tries_per_issue,published_solve_rate,usd_per_try,usd_for_300_issues,relative_total_cost
+DeepSeek-Coder-V2-Instruct,5,0.2962,0.0072,10.8,1.0
+GPT-4o,1,0.24,0.13,39.0,3.61
+Claude 3.5 Sonnet,1,0.267,0.17,51.0,4.72

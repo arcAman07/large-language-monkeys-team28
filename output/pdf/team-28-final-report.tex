@@ -1,0 +1,182 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=0.83in,headheight=15pt,headsep=14pt,footskip=24pt]{geometry}
+\usepackage{amsmath,booktabs,graphicx,xcolor}
+\usepackage[font=small,labelfont=bf,labelsep=period,hypcap=false]{caption}
+\usepackage{fancyhdr,titlesec}
+\usepackage[colorlinks=true,linkcolor=reportblue,citecolor=reportblue,urlcolor=reportblue]{hyperref}
+
+\definecolor{reportblue}{HTML}{19416A}
+\definecolor{reportgray}{HTML}{52616F}
+\graphicspath{{./}{../../code/paper/results/}{../../code/results/}{code/paper/results/}{code/results/}}
+\hypersetup{
+  pdftitle={Large Language Monkeys | Reproduction and Extensions},
+  pdfsubject={Team 28 final project on repeated sampling and verification},
+  pdfauthor={Sanjana Reddy Kasarla, Aman Sharma, and Anish Reddy Konyala}
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt minus 1pt}
+\titlespacing*{\section}{0pt}{14pt plus 2pt minus 2pt}{7pt}
+\titlespacing*{\subsection}{0pt}{10pt plus 2pt minus 2pt}{5pt}
+\raggedbottom
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{reportgray}{CS 8803 Deep Reinforcement Learning}}
+\fancyhead[R]{\small\textcolor{reportgray}{Team 28 \enspace\textperiodcentered\enspace Fall 2026}}
+\fancyfoot[C]{\small\textcolor{reportgray}{\thepage}}
+\renewcommand{\headrulewidth}{0.35pt}
+
+\begin{document}
+
+{\LARGE\bfseries\textcolor{reportblue}{Large Language Monkeys}\par}
+{\large Reproduction and extensions to repeated sampling\par}
+\vspace{4pt}
+Sanjana Reddy Kasarla, Aman Sharma, and Anish Reddy Konyala
+
+\textbf{Abstract.}
+We reconstructed repeated-sampling coverage from Brown et al.'s releases and tested changes to sampling and verification. SWE-bench Lite coverage increased from 15.87\% with one attempt to 56.00\% with 250. Voting beat a local verifier's best-of-\(N\) policy at matched estimated compute on GSM8K. Step-level checks detected faults in correct-answer MATH chains and rejected many valid chains. In a retrospective using 290 paired SWE-bench Lite issues, GPT-4o had more affordable recorded solves at \$0.10 per issue and Claude had more at \$0.25.
+
+\section{Background and project scope}
+
+Brown et al.\ study inference-time scaling by independently sampling solutions and using a selector to return one answer \cite{brown}. \emph{Coverage} is the chance that a sample set contains a correct answer. \emph{Selection accuracy} measures whether the chosen answer is correct. The gap matters whenever the available verifier can miss correct solutions.
+
+The paper compares coverage across five tasks, extends the comparison across model sizes and inference budgets, fits scaling curves, and compares answer selectors. Our presentation proposed matched-budget verification and step-level grading as ideas 3 and 5. We also examined the dollar-budget proposal and tested adaptive stopping, diversity, extrapolation, and token allocation \cite{slides}.
+
+\section{Experimental setup}
+
+\textbf{Released data.}
+We used all 22 released model and dataset configurations of Monkey Business, with 10,000 independently generated attempts per problem. The released GSM8K split has 127 problems after the removal of an erroneous reference. The SWE-bench Lite summary contains judgments for a planned 250 attempts on each of 300 issues. Crashed attempts count as failures \cite{data,swe}.
+
+\textbf{Coverage estimator.}
+For a problem with \(c\) correct answers among \(n\) attempts, a uniform subset of size \(k\) succeeds with probability \(1-\binom{n-c}{k}/\binom{n}{k}\). We average this probability over problems. Reusing the released judgments keeps the checker and the candidate pool fixed across sample budgets.
+
+\textbf{Math selection.}
+We compare oracle coverage with plurality over parsed answers using 100 seeded candidate permutations. The MATH parser normalizes numeric and LaTeX forms. The paper additionally checks general symbolic equivalence, so the measured plurality curves are approximate reproductions. The saved reward comparisons use local Qwen scores. The archive includes a CUDA entry point for the paper's original ArmoRM checkpoint.
+
+\textbf{Dollar-budget retrospective.}
+The Moatless repository contains June 2024 trajectories and SWE-bench judgments for GPT-4o and Claude 3.5 Sonnet. We joined cost records by issue ID, retaining 290 of the 300 Lite issues with records in both arms. For each cap, we counted a released patch as affordable only if the final trajectory cost fit the cap. The denominator was 290 at every cap. The original runs used different sampling settings and prompt limits \cite{moatless}.
+
+\newpage
+\section{Paper reproduction results}
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=0.96\linewidth]{coverage.png}
+\captionof{figure}{Coverage reconstructed from the released correctness judgments. The Llama-3-8B-Instruct curves use up to 10,000 attempts. The SWE-bench Lite curves use up to 250 DeepSeek-Coder-V2-Instruct attempts.}
+\end{minipage}
+\end{center}
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\centering
+\captionof{table}{Coverage at the first and last budgets in Figure 1.}
+\small
+\renewcommand{\arraystretch}{1.13}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Benchmark & Pass@1 & Last \(k\) & Pass at last \(k\)\\
+\midrule
+GSM8K & 76.85\% & 10,000 & 100.00\% \\
+MATH & 26.84\% & 10,000 & 98.44\% \\
+MiniF2F-MATH & 20.60\% & 10,000 & 48.46\% \\
+CodeContests & 2.12\% & 10,000 & 23.57\% \\
+SWE-bench Lite & 15.87\% & 250 & 56.00\% \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+\textbf{Model size and compute.}
+We compare the released Llama, Gemma, and Pythia curves and fit \(c(k)=\exp(ak^b)\) on 40 log-spaced budgets. The archive also aligns MATH curves within each family at its best pass@1. For matched compute, we use the paper's per-token approximation \(2(P+2Ld\,t)\) and re-tokenize 128 sampled completions per problem. At about \(10^{15}\) FLOPs, Llama-3-8B and 70B reach 89.19\% and 86.70\% coverage on MATH. On CodeContests, those values are 13.50\% and 17.94\%. Costs depend on the task and the sampled lengths.
+
+\textbf{Selection and verifier reliability.}
+On MATH with Llama-3-8B, moving from 100 to 10,000 attempts raises coverage from 82.90\% to 98.44\%. Plurality rises from 42.00\% to 42.79\%. Excluding 34 flaky SWE-bench issues gives 54.14\% coverage at 250 attempts. The historical API table in the code archive reproduces the totals from the paper's reported costs and attempt counts \cite{brown,swe}.
+
+\newpage
+\section{Team modifications}
+
+\subsection*{Idea 3. Sample more or check better}
+
+We replayed 32 released GSM8K completions per problem. The baseline spends its cap on candidates and votes. The checking policy ranks affordable candidates using Qwen2.5-1.5B-Instruct. The score is the next-token logit for \texttt{Yes} minus the logit for \texttt{No} after the problem and candidate. Verification adds \(0.1925\) Llama decode-token equivalents per Qwen input token, using \(1.54/8\) as the model-size proxy.
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=0.96\linewidth]{comparison.png}
+\captionof{figure}{Matched-cap performance on 127 GSM8K problems. The gray curve votes on the checker policy's exact candidate set. The right panel gives paired differences and pointwise 95\% bootstrap intervals over problems.}
+\end{minipage}
+\end{center}
+
+At cap 1,024, voting scored 85.79\%, Qwen best-of-\(N\) scored 79.54\%, and Qwen-weighted voting scored 84.38\%. Ordinary voting on the checked candidates scored 84.68\%. The smaller pool explains 1.11 points of the best-of-\(N\) gap and the selector explains 5.14. At a fixed count of 32, weighted voting gave 88.98\%, ordinary voting 87.40\%, and best-of-\(N\) 75.57\%. The equal-count comparison charges extra judge compute.
+
+\subsection*{Idea 5. Check MATH reasoning steps}
+
+We selected 96 PRM800K solutions with matching final answers and human step labels, balanced between faulty and valid chains on distinct questions \cite{prm}. The step judge reads the problem and the prefix through the step being graded. A negative margin flags an error.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Check & Faulty chains flagged & Valid chains accepted & Mean judge tokens\\
+\midrule
+Final answer match & 0/48 & 48/48 & 0\\
+Qwen whole solution & 7/48 & 43/48 & 504\\
+Qwen step prefixes & 25/48 & 27/48 & 4,524\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Step grading surfaces errors that the matching answer conceals. Its first flag agreed with the human first error in 6 of 48 faulty chains. The prefix checker uses roughly nine times the input tokens of the whole-solution judge and rejects 21 valid chains on this balanced cohort.
+
+\newpage
+\section{Sampling policies and forecasts}
+
+\textbf{Adaptive stopping and diversity.}
+Stop at a three-vote lead and 75\% support after at least four attempts, with a limit of 32. On GSM8K Llama-3-8B-Instruct, this used 10.24 attempts for 86.55\% accuracy. Fixed 32 gave 86.61\%, and a fixed mixture at the same mean count gave 85.63\%. A 32-attempt replay gave 4.22 distinct parsed answers on average.
+
+\textbf{Fit the first 100, then forecast.}
+At 10,000 attempts, Llama-3-8B-Instruct forecasts were 97.16\% on MATH and 64.56\% on MiniF2F. Observed coverage was 98.44\% and 48.46\%, respectively. Early MiniF2F coverage overstated later progress.
+
+\textbf{Long, hybrid, and short attempts.}
+On 20 matched GSM8K problems with GPT-4o mini, a 384-token allowance split as \(1\times384\), \(2\times192\), or \(4\times96\) gave 100\%, 95\%, and 45\% accuracy. In the shortest arm, 52 of 80 responses lacked an answer marker. The usage-based cost across 140 calls was \$0.02792 \cite{api}.
+
+\section{Equal-dollar SWE-bench Lite}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Affordable archived solves & \$0.10 cap & \$0.25 cap & \$0.30 cap\\
+\midrule
+GPT-4o (May 2024) & 46 (15.86\%) & 67 (23.10\%) & 70 (24.14\%)\\
+Claude 3.5 Sonnet & 30 (10.34\%) & 79 (27.24\%) & 79 (27.24\%)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Cost records total \$41.23 across 299 GPT-4o issues and \$48.39 across 291 Claude issues. These are Moatless-recorded costs for single attempts. The supplied runner fixes the issue, agent revision, and index across arms and meters provider usage. A 20-issue pilot has a \$12 total ceiling and awaits Voyage retrieval access.
+
+\section{Discussion and reproducibility}
+
+At equal estimated compute, voting benefited from a larger candidate pool and from agreement among candidates. Step checks traded higher fault recall for lower specificity. The hosted allocation pilot uses one snapshot and 20 problems. Model-written test selection (idea 1) remains unmeasured.
+
+The archive \textbf{\nolinkurl{team-28-code.zip}} contains the Python 3.11 setup instructions. Install the
+dependencies and run \texttt{python reproduce.py} from \texttt{code/} to rebuild the tables and plots.
+\href{https://github.com/arcAman07/large-language-monkeys-team28}{GitHub repository}.
+
+{\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{1pt}
+\bibitem{brown} B. Brown et al. \emph{Large Language Monkeys: Scaling Inference Compute with Repeated Sampling}. 2024. \href{https://arxiv.org/abs/2407.21787}{arXiv:2407.21787}.
+\bibitem{slides} Team 28. \emph{Large Language Monkeys}, revised course presentation. CS 8803, Fall 2026.
+\bibitem{data} Scaling Intelligence. \emph{Monkey Business}. \href{https://huggingface.co/datasets/ScalingIntelligence/monkey_business}{Sample and correctness release}.
+\bibitem{swe} Scaling Intelligence. \href{https://github.com/ScalingIntelligence/swe-bench-lite-samples}{SWE-bench Lite repeated sampling logs}.
+\bibitem{prm} H. Lightman et al. \emph{Let's Verify Step by Step}. 2023. \href{https://github.com/openai/prm800k}{PRM800K data}.
+\bibitem{api} OpenAI. \href{https://developers.openai.com/api/docs/models/gpt-4o-mini}{GPT-4o mini specification and standard rates}.
+\bibitem{moatless} A. Örwall. \href{https://github.com/aorwall/moatless-tools/tree/a1017b78e3e69e7d205b1a3faa83a7d19fce3fa6/evaluations}{Moatless Tools run records}.
+\end{thebibliography}
+}
+
+\end{document}

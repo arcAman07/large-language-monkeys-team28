@@ -1,0 +1,9 @@
+.DS_Store
+.env
+.env.*
+*.sqlite3
+*.sqlite3-*
+*.aux
+*.log
+team-28-code.zip
+runs/
