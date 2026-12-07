@@ -124,33 +124,40 @@ def jobs_for_config(source: Path, limit: int, allocations: list[int], tokens: in
 
 
 def summarize(records: list[dict], allocations: list[int]) -> list[dict]:
-    failed = {record["problem_id"] for record in records if record["error"] is not None}
-    successful = Counter(row["problem_id"] for row in records if row["error"] is None)
-    eligible = {problem for problem, count in successful.items() if count == sum(allocations)} - failed
+    slots = {(count, attempt) for count in allocations for attempt in range(count)}
+    by_problem = defaultdict(dict)
+    for row in records:
+        problem_id = row["problem_id"]
+        slot = (row["allocations"], row["attempt"])
+        if slot not in slots or slot in by_problem[problem_id]:
+            raise ValueError(f"Unexpected or duplicate attempt {slot} for problem {problem_id}.")
+        by_problem[problem_id][slot] = row
+    eligible = [
+        attempts for attempts in by_problem.values()
+        if attempts.keys() == slots and all(row["error"] is None for row in attempts.values())
+    ]
+    if not eligible:
+        return []
+
     output = []
     for count in allocations:
-        groups = defaultdict(list)
-        for row in records:
-            if row["allocations"] == count and row["problem_id"] in eligible:
-                groups[row["problem_id"]].append(row)
-        if not groups:
-            continue
+        groups = [[attempts[count, attempt] for attempt in range(count)] for attempts in eligible]
         results = []
-        for rows in groups.values():
+        for rows in groups:
             votes = Counter(row["answer"] for row in rows if row["answer"] is not None)
             choice = votes.most_common(1)[0][0] if votes else None
             results.append(choice is not None and choice == rows[0]["reference"])
-        flattened = [row for rows in groups.values() for row in rows]
+        flattened = [row for rows in groups for row in rows]
         known_cost = all(row["cost_usd"] is not None for row in flattened)
         output.append({
             "attempts": count,
             "max_tokens_per_attempt": flattened[0]["max_tokens"],
             "problems": len(groups),
-            "oracle_coverage": mean(any(row["correct"] for row in rows) for rows in groups.values()),
+            "oracle_coverage": mean(any(row["correct"] for row in rows) for rows in groups),
             "majority_accuracy": mean(results),
             "unparseable_rate": mean(row["answer"] is None for row in flattened),
-            "mean_completion_tokens": mean(sum(row["completion_tokens"] for row in rows) for rows in groups.values()),
-            "mean_prompt_tokens": mean(sum(row["prompt_tokens"] for row in rows) for rows in groups.values()),
+            "mean_completion_tokens": mean(sum(row["completion_tokens"] for row in rows) for rows in groups),
+            "mean_prompt_tokens": mean(sum(row["prompt_tokens"] for row in rows) for rows in groups),
             "cost_usd": sum(row["cost_usd"] for row in flattened) if known_cost else None,
         })
     return output
@@ -178,10 +185,14 @@ def main() -> None:
         parser.error("attempts, limit, workers, and decode-tokens must be positive")
     allocations = sorted(set(args.attempts))
     records_path = args.output / "completions.jsonl"
+    manifest_path = args.output / "run.json"
     if args.replay:
+        if not manifest_path.is_file() or not records_path.is_file():
+            parser.error("Replay requires both run.json and completions.jsonl in the output directory.")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        allocations = sorted(manifest["allocations"])
         with records_path.open(encoding="utf-8") as stream:
             records = [json.loads(line) for line in stream]
-        allocations = sorted({row["allocations"] for row in records})
     else:
         if args.source is None:
             parser.error("--source is required for generation")
@@ -206,9 +217,17 @@ def main() -> None:
             endpoint = HOSTED_ENDPOINTS[args.backend]
             key = hosted_key(args.backend, args.credentials_file)
 
+        manifest = {
+            "backend": args.backend, "model": args.model, "source_sha256": sha256(args.source),
+            "seed": args.seed, "limit": args.limit, "allocations": allocations,
+            "decode_tokens": args.decode_tokens, "prompt_style": "chat" if key else "raw authors' prompts",
+            "price_usd_per_million": prices if key else None,
+            "cost_basis": {"openai": "token usage at standard list rates", "openrouter": "provider-reported cost"}.get(args.backend),
+        }
         args.output.mkdir(parents=True, exist_ok=True)
         records = []
         with records_path.open("x", encoding="utf-8") as out, ThreadPoolExecutor(max_workers=args.workers) as executor:
+            manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
             for start in range(0, len(jobs), args.workers):
                 batch = jobs[start:start + args.workers]
                 completed = list(executor.map(
@@ -221,16 +240,10 @@ def main() -> None:
                 if all(row["error"] is not None for row in completed):
                     print(f"Stopped after a failed batch. See {records_path.name}.", flush=True)
                     break
-        manifest = {
-            "backend": args.backend, "model": args.model, "source_sha256": sha256(args.source),
-            "seed": args.seed, "limit": args.limit, "allocations": allocations,
-            "decode_tokens": args.decode_tokens, "prompt_style": "chat" if key else "raw authors' prompts",
-            "price_usd_per_million": prices if key else None,
-            "cost_basis": {"openai": "token usage at standard list rates", "openrouter": "provider-reported cost"}.get(args.backend),
-        }
-        (args.output / "run.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-
-    summary = summarize(records, allocations)
+    try:
+        summary = summarize(records, allocations)
+    except ValueError as error:
+        parser.error(str(error))
     if not summary:
         parser.error("no complete problem comparisons; check the saved request log")
     write_csv(args.output / "summary.csv", summary)

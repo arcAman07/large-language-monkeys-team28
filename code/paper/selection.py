@@ -129,7 +129,7 @@ def plot_selection(rows: list[dict], output: Path) -> None:
                              squeeze=False, layout="constrained")
     labels = {
         "oracle": "Oracle coverage",
-        "majority_vote": "Majority vote",
+        "majority_vote": "Plurality vote",
         "reward_best_of_n": "Reward best-of-N",
         "reward_weighted_vote": "Reward-weighted vote",
     }

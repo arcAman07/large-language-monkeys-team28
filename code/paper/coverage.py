@@ -26,10 +26,13 @@ SAMPLE_BUDGETS = (1, 2, 4, 8, 16, 32, 64, 100, 128, 250, 256, 512, 1000, 1024, 2
 
 def pass_at_k(samples: np.ndarray, correct: np.ndarray, budgets: np.ndarray) -> np.ndarray:
     """Mean probability of at least one success in a uniform subset without replacement."""
-    n = np.asarray(samples, dtype=np.int64)[:, None]
-    c = np.asarray(correct, dtype=np.int64)[:, None]
-    k = np.asarray(budgets, dtype=np.int64)[None, :]
-    if not len(n) or np.any((c < 0) | (c > n)) or np.any((k < 0) | (k > n)):
+    n = np.asarray(samples, dtype=np.int64)
+    c = np.asarray(correct, dtype=np.int64)
+    k = np.asarray(budgets, dtype=np.int64)
+    if n.ndim != 1 or c.shape != n.shape or k.ndim != 1 or not n.size or not k.size:
+        raise ValueError("Supply one sample count and correct count per problem, and at least one budget.")
+    n, c, k = n[:, None], c[:, None], k[None, :]
+    if np.any((c < 0) | (c > n)) or np.any((k < 0) | (k > n)):
         raise ValueError("Each row requires 0 <= correct <= samples and 0 <= k <= samples")
     n_bad = n - c
     log_fail = (

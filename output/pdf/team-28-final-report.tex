@@ -39,9 +39,9 @@ We reconstructed repeated-sampling coverage from Brown et al.'s releases and tes
 
 \section{Background and project scope}
 
-Brown et al.\ study inference-time scaling by independently sampling solutions and using a selector to return one answer \cite{brown}. \emph{Coverage} is the chance that a sample set contains a correct answer. \emph{Selection accuracy} measures whether the chosen answer is correct. The gap matters whenever the available verifier can miss correct solutions.
+Brown et al.\ study how much independent sampling improves model performance \cite{brown}. \emph{Coverage} is the chance that a sample set contains a correct answer. \emph{Selection accuracy} measures how often a selector returns a correct answer from that set. Better coverage leaves open the question of whether the available verifier can find the correct candidate.
 
-The paper compares coverage across five tasks, extends the comparison across model sizes and inference budgets, fits scaling curves, and compares answer selectors. Our presentation proposed matched-budget verification and step-level grading as ideas 3 and 5. We also examined the dollar-budget proposal and tested adaptive stopping, diversity, extrapolation, and token allocation \cite{slides}.
+Our two final-project experiments test matched-budget verification and step-level grading, ideas 3 and 5 in the team's presentation. We also tested early scaling forecasts, adaptive stopping, and completion-token allocation, and used archived SWE-bench Lite runs to examine the dollar-budget proposal \cite{slides}.
 
 \section{Experimental setup}
 
@@ -99,7 +99,7 @@ On MATH with Llama-3-8B, moving from 100 to 10,000 attempts raises coverage from
 
 \subsection*{Idea 3. Sample more or check better}
 
-We replayed 32 released GSM8K completions per problem. The baseline spends its cap on candidates and votes. The checking policy ranks affordable candidates using Qwen2.5-1.5B-Instruct. The score is the next-token logit for \texttt{Yes} minus the logit for \texttt{No} after the problem and candidate. Verification adds \(0.1925\) Llama decode-token equivalents per Qwen input token, using \(1.54/8\) as the model-size proxy.
+We replayed 32 released GSM8K completions per problem over 100 seeded orderings. The baseline spends its cap on candidates and returns the most frequent final answer. The checking policy ranks candidates by Qwen2.5-1.5B-Instruct's \texttt{Yes} minus \texttt{No} logit for each solution. We charge \(0.1925\) Llama decode-token equivalents per Qwen input token using the parameter ratio \(1.54/8\).
 
 \begin{center}
 \begin{minipage}{\linewidth}
@@ -109,11 +109,11 @@ We replayed 32 released GSM8K completions per problem. The baseline spends its c
 \end{minipage}
 \end{center}
 
-At cap 1,024, voting scored 85.79\%, Qwen best-of-\(N\) scored 79.54\%, and Qwen-weighted voting scored 84.38\%. Ordinary voting on the checked candidates scored 84.68\%. The smaller pool explains 1.11 points of the best-of-\(N\) gap and the selector explains 5.14. At a fixed count of 32, weighted voting gave 88.98\%, ordinary voting 87.40\%, and best-of-\(N\) 75.57\%. The equal-count comparison charges extra judge compute.
+At cap 1,024, voting scored 85.79\%, best-of-\(N\) scored 79.54\%, and Qwen-weighted voting scored 84.38\%. Voting on the checked pool scored 84.68\%, a drop of 1.11 points. Choosing the highest-scoring solution from that same pool lost a further 5.14 points. At a fixed count of 32, weighted voting gave 88.98\%, ordinary voting 87.40\%, and best-of-\(N\) 75.57\%. The equal-count comparison charges extra judge compute.
 
 \subsection*{Idea 5. Check MATH reasoning steps}
 
-We selected 96 PRM800K solutions with matching final answers and human step labels, balanced between faulty and valid chains on distinct questions \cite{prm}. The step judge reads the problem and the prefix through the step being graded. A negative margin flags an error.
+We selected 96 PRM800K solutions with matching final answers on distinct questions \cite{prm}. Human annotations identified a faulty step in 48 chains. The other 48 finished with a solution and received nonnegative ratings at every step. The step judge reads each prefix through the step being graded. A negative margin flags an error.
 
 \begin{center}
 \small
@@ -139,7 +139,7 @@ Stop at a three-vote lead and 75\% support after at least four attempts, with a 
 \textbf{Fit the first 100, then forecast.}
 At 10,000 attempts, Llama-3-8B-Instruct forecasts were 97.16\% on MATH and 64.56\% on MiniF2F. Observed coverage was 98.44\% and 48.46\%, respectively. Early MiniF2F coverage overstated later progress.
 
-\textbf{Long, hybrid, and short attempts.}
+\textbf{One long attempt or multiple shorter attempts.}
 On 20 matched GSM8K problems with GPT-4o mini, a 384-token allowance split as \(1\times384\), \(2\times192\), or \(4\times96\) gave 100\%, 95\%, and 45\% accuracy. In the shortest arm, 52 of 80 responses lacked an answer marker. The usage-based cost across 140 calls was \$0.02792 \cite{api}.
 
 \section{Equal-dollar SWE-bench Lite}
@@ -162,8 +162,9 @@ Cost records total \$41.23 across 299 GPT-4o issues and \$48.39 across 291 Claud
 
 At equal estimated compute, voting benefited from a larger candidate pool and from agreement among candidates. Step checks traded higher fault recall for lower specificity. The hosted allocation pilot uses one snapshot and 20 problems. Model-written test selection (idea 1) remains unmeasured.
 
-The archive \textbf{\nolinkurl{team-28-code.zip}} contains the Python 3.11 setup instructions. Install the
-dependencies and run \texttt{python reproduce.py} from \texttt{code/} to rebuild the tables and plots.
+The archive \textbf{\nolinkurl{team-28-code.zip}} documents the Python 3.11 setup. From \texttt{code/}, run
+\par
+\verb|python reproduce.py --verify|\quad
 \href{https://github.com/arcAman07/large-language-monkeys-team28}{GitHub repository}.
 
 {\small

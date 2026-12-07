@@ -170,7 +170,7 @@ def plot_results(summary: list[dict], output: Path) -> None:
     budgets = [row["budget_tokens"] for row in summary]
     fig, (accuracy, effect) = plt.subplots(1, 2, figsize=(10, 4.5), layout="constrained")
     for metric, label, color, marker in [
-        ("baseline_accuracy", "Majority vote", "#225a9b", "o"),
+        ("baseline_accuracy", "Plurality vote", "#225a9b", "o"),
         ("checker_accuracy", "Qwen best-of-N", "#ac4525", "s"),
         ("same_prefix_vote_accuracy", "Vote on checked prefix", "#667586", "^"),
     ]:
@@ -184,7 +184,7 @@ def plot_results(summary: list[dict], output: Path) -> None:
     effect.axhline(0, color="#667586", linewidth=1, linestyle="--")
     effect.plot(budgets, delta, color="#ac4525", marker="s", label="Paired difference")
     effect.fill_between(budgets, limits[0], limits[1], color="#ac4525", alpha=0.15, label="95% bootstrap CI")
-    effect.set_title("Qwen accuracy minus majority vote", loc="left", fontweight="bold")
+    effect.set_title("Qwen accuracy minus plurality vote", loc="left", fontweight="bold")
     effect.set_ylabel("Percentage points")
     effect.legend(frameon=False)
 

@@ -12,10 +12,12 @@ From this folder, use Python 3.11. The included inputs allow CPU replay after in
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-paper.txt
-python reproduce.py
+python reproduce.py --verify
 ```
 
-Outputs go to `reproduced/`. The [paper instructions](paper/README.md) cover rebuilding the compact data, the original CUDA verifier workflow, and fresh generation. The replay uses saved judgments, model scores, and responses.
+Outputs go to `reproduced/`. Verification checks the regenerated CSVs against the saved tables with a small tolerance for floating-point differences. It checks that each expected plot is a readable PNG of the expected size. The replay uses saved judgments, model scores, and responses. The [paper instructions](paper/README.md) cover rebuilding those inputs and running the models.
+
+Run the offline regression tests with `python -m unittest test_replay`.
 
 ## Paper experiments
 
@@ -33,15 +35,17 @@ The [original-model instructions](paper/README.md#original-model-generation-and-
 
 ## Team extensions
 
+Ideas 3 and 5 are the two evaluated final-project proposals from slide 24. The remaining rows document the other experiments and proposals discussed in the deck.
+
 | Proposal | Recorded comparison |
 | --- | --- |
 | Slide 24, idea 1. Use model-written tests to select patches | Pending. The proposed experiment fixes the patch pool, ranks patches using generated tests, and uses withheld SWE-bench tests for final grading. |
-| Slide 24, idea 2. Equal-dollar GPT-4o versus Claude | The archives contain **290 paired cost records**. At $0.10 per issue, GPT-4o has **46** affordable solves versus Claude's **30**. At $0.25, GPT-4o has **67** versus Claude's **79**. The fresh repeated-attempt pilot has a $12 ceiling. [Cost sweep and runnable protocol](extensions/swe_equal_budget/) |
+| Slide 24, idea 2. Equal-dollar GPT-4o versus Claude | The archives contain **290 issues with cost records for both models**. At $0.10 per issue, GPT-4o has **46** affordable solves versus Claude's **30**. At $0.25, GPT-4o has **67** versus Claude's **79**. The fresh $12 repeated-attempt pilot awaits Voyage credentials and has no measured solve rate. [Cost sweep and pilot setup](extensions/swe_equal_budget/) |
 | Slide 24, idea 3. Sample more or check better | At the 1,024-token-equivalent cap, voting scores **85.79%**, Qwen best-of-N **79.54%**, and Qwen-weighted voting **84.38%**. At equal candidate count \(k=32\), Qwen-weighted voting scores **88.98%**, ordinary vote **87.40%**, and Qwen best-of-N **75.57%**. Weighted voting at equal count charges extra judge work. [Matched caps](results/summary.csv) · [Equal counts](paper/results/selection.csv) |
 | Slide 24, idea 5. Check MATH reasoning | Among PRM800K solutions with correct final answers, Qwen step checks found **25/48 faulty chains** and accepted **27/48 valid chains**. The whole-solution judge found **7/48** and accepted **43/48**. The step checker flagged the human first error first in **6/48** faulty chains. [Step results](extensions/results/steps/summary.csv) |
 | Slide 24, idea 4. Forecast from the first 100 | The Llama-3-8B-Instruct MATH forecast at 10,000 was **97.16%** versus **98.44%** observed. MiniF2F was **64.56%** versus **48.46%**, a 16.09-point error before rounding. [Forecast results](extensions/results/sampling/scaling_forecast.csv) |
 | Slide 20. Adaptive stopping and diversity | Stop after a three-vote lead and 75% support, with a minimum of four and a maximum of 32 attempts. GSM8K Llama-3-8B-Instruct used **10.24** attempts for **86.55%** accuracy. A fixed random mixture with the same mean count scored **85.63%**, and fixed 32 scored **86.61%**. [Adaptive results](extensions/results/sampling/adaptive.csv) · [Diversity](extensions/results/sampling/diversity.csv) |
-| Slide 20. Many short, one long, and hybrid | Fresh GPT-4o mini completions on 20 matched GSM8K problems. With a planned 384 decode tokens per question, \(1\times384\), \(2\times192\), and \(4\times96\) attained **100%, 95%, and 45%**. The short arm contained **52/80** unparseable completions. The usage-based list-price cost estimate was **$0.02792**. [Fresh run](extensions/results/hosted_allocation/) |
+| Slide 20. One long attempt or multiple shorter attempts | Fresh GPT-4o mini completions on 20 matched GSM8K problems. With a planned 384 decode tokens per question, \(1\times384\), \(2\times192\), and \(4\times96\) attained **100%, 95%, and 45%**. The short arm contained **52/80** unparseable completions. The usage-based list-price cost estimate was **$0.02792**. [Fresh run](extensions/results/hosted_allocation/) |
 
 ## Individual runs
 
@@ -60,16 +64,16 @@ The matched-budget study's [run metadata](results/run.json) records its seeds, v
 ## Matched-budget study setup
 
 - **Data.** Use all 127 GSM8K questions in the authors' public Llama-3-8B-Instruct release. Draw 32 of the 10,000 completions per question uniformly without replacement with seed 28. Use 100 seeded permutations of each fixed pool, sharing each candidate order across all policies and budgets. The paper generated its completions at temperature 0.6, with five examples in the prompt and a 512-token generation limit. [Monkey Business dataset card](https://huggingface.co/datasets/ScalingIntelligence/monkey_business#dataset-creation)
-- **Baseline.** Spend the cap on generating a prefix of the candidate order and choose the most frequent numeric final answer. The parser groups equivalent decimals and strips commas and dollar signs after the `####` marker. An unparseable completion consumes generation budget and casts no vote.
+- **Baseline.** Spend the cap on generating a prefix of the candidate order and choose the most frequent numeric final answer by plurality. The parser groups equivalent decimals and strips commas and dollar signs after the `####` marker. An unparseable completion consumes generation budget and casts no vote.
 - **Modification.** Generate and score a smaller prefix. For each parseable completion, give Qwen only the question and proposed solution and compute the next-token logit for `Yes` minus the logit for `No`. Return the final answer of the highest-scoring candidate. For both methods the first occurrence wins a tie. A plurality vote over the checked prefix measures the effect of changing the selector while holding available solutions fixed. [Qwen checkpoint](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/tree/989aa7980e4cf806f80c7fef2b1adb7bc71aa306)
 - **Budget.** Use caps of 256, 512, and 1,024 Llama decode-token equivalents. A completed sample costs its re-tokenized length plus an estimated stop token, capped at 512. Scoring adds `0.1925 × verifier input tokens` using the nominal parameter ratio `1.54B / 8B`. The scorer charges the full question, solution, and chat prompt and skips candidates with no parseable answer. Each policy stops at the first candidate it cannot finish within the cap. The replay assumes the common generation prompt prefill is shared and omitted from the cap. [Llama 3 tokenizer](https://huggingface.co/NousResearch/Meta-Llama-3-8B-Instruct/blob/53346005fb0ef11d3b6a83b12c895cca40156b6c/tokenizer.json)
 - **Metrics.** Selected-answer accuracy grades the returned number against the reference. Oracle coverage checks whether an affordable prefix contains a correct answer. No selected answer counts as incorrect. The paired 95% percentile bootstrap averages each question's 100 trials before resampling the 127 questions 5,000 times.
 
 ## Results and discussion
 
-Majority voting had higher selected-answer accuracy at every tested cap. The intervals below are pointwise paired 95% bootstrap intervals in percentage points. [Comparison plot](results/comparison.png)
+Plurality voting had higher selected-answer accuracy at every tested cap. The intervals below are pointwise paired 95% bootstrap intervals in percentage points. [Comparison plot](results/comparison.png)
 
-| Budget | Mean candidates, vote / check | Majority vote | Qwen best-of-N | Qwen minus vote (95% CI) |
+| Budget | Mean candidates, vote / check | Plurality vote | Qwen best-of-N | Qwen minus vote (95% CI) |
 | ---: | ---: | ---: | ---: | ---: |
 | 256 | 2.55 / 1.56 | 77.93% | 76.43% | −1.50 pp [−2.41, −0.55] |
 | 512 | 5.57 / 3.60 | 83.10% | 78.68% | −4.43 pp [−6.96, −2.12] |

@@ -113,8 +113,12 @@ def score_cohort(cohort: dict, device: str, batch_size: int, local_only: bool) -
 def evaluate(cohort: dict, scores: dict) -> tuple[list[dict], list[dict]]:
     rows = []
     for row in cohort["problems"]:
-        whole = scores["whole_solution"]["scores"][str(row["id"])][0]
-        steps = scores["step"]["scores"][str(row["id"])]
+        problem_id = str(row["id"])
+        whole_scores = scores["whole_solution"]["scores"][problem_id]
+        steps = scores["step"]["scores"][problem_id]
+        if len(whole_scores) != 1 or len(steps) != len(row["steps"]) or not steps:
+            raise ValueError(f"Verifier score counts do not match the solution for problem {problem_id}.")
+        whole = whole_scores[0]
         margin = min(step["margin"] for step in steps)
         bad = [i for i, step in enumerate(steps) if step["margin"] < 0]
         rows.append({

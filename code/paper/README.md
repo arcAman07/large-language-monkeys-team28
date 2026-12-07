@@ -59,7 +59,7 @@ python -m pip install -r requirements-verifier.txt
 python -m extensions.steps --source data/raw/phase2_test.jsonl --score
 ~~~
 
-The hosted allocation pilot supplies the authors' prompts as chat messages and compares allocations under the same planned decode allowance. It records input and output tokens separately. Supply the relevant provider key through the environment or a private `--credentials-file` for a new run.
+The hosted allocation pilot supplies the authors' prompts as chat messages and compares allocations under the same planned decode allowance. The run manifest specifies the planned arms and the request log records input and output tokens. The replay uses questions with a complete set of responses across all planned arms. Supply the relevant provider key through the environment or a private `--credentials-file` for a new run.
 
 ~~~bash
 python -m paper.generate --backend openai --model gpt-4o-mini-2024-07-18 \
