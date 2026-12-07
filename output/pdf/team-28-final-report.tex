@@ -35,27 +35,27 @@
 Sanjana Reddy Kasarla, Aman Sharma, and Anish Reddy Konyala
 
 \textbf{Abstract.}
-We reconstructed repeated-sampling coverage from Brown et al.'s releases and tested changes to sampling and verification. SWE-bench Lite coverage increased from 15.87\% with one attempt to 56.00\% with 250. Voting beat a local verifier's best-of-\(N\) policy at matched estimated compute on GSM8K. Step-level checks detected faults in correct-answer MATH chains and rejected many valid chains. In a retrospective using 290 paired SWE-bench Lite issues, GPT-4o had more affordable recorded solves at \$0.10 per issue and Claude had more at \$0.25.
+Repeated sampling gives a model more chances to solve a problem and leaves a separate question about which answer to return. We reproduced the paper's coverage curves from its released judgments and ran two experiments on answer selection and verification. On GSM8K, spending the same estimated compute on more samples and voting beat spending part of it on a Qwen verifier. On a set of MATH solutions with correct final answers, checking each step found more errors than judging the whole solution at once. It also flagged more valid solutions and used more input tokens.
 
 \section{Background and project scope}
 
-Brown et al.\ study how much independent sampling improves model performance \cite{brown}. \emph{Coverage} is the chance that a sample set contains a correct answer. \emph{Selection accuracy} measures how often a selector returns a correct answer from that set. Better coverage leaves open the question of whether the available verifier can find the correct candidate.
+If one of five attempts is correct, the sample set covers the problem. The system still has to find that answer. Brown et al.\ study how generating more attempts changes both outcomes \cite{brown}. We use \emph{coverage} for the chance of getting at least one correct candidate and \emph{selection accuracy} for the chance that the system returns a correct answer.
 
-Our two final-project experiments test matched-budget verification and step-level grading, ideas 3 and 5 in the team's presentation. We also tested early scaling forecasts, adaptive stopping, and completion-token allocation, and used archived SWE-bench Lite runs to examine the dollar-budget proposal \cite{slides}.
+The presentation proposed spending a shared compute budget on either more samples or better checking, and asking a verifier to grade the reasoning one step at a time. Those are ideas 3 and 5. We also tested early scaling forecasts, adaptive stopping, and completion length, and compared costs from archived SWE-bench Lite runs \cite{slides}.
 
 \section{Experimental setup}
 
 \textbf{Released data.}
-We used all 22 released model and dataset configurations of Monkey Business, with 10,000 independently generated attempts per problem. The released GSM8K split has 127 problems after the removal of an erroneous reference. The SWE-bench Lite summary contains judgments for a planned 250 attempts on each of 300 issues. Crashed attempts count as failures \cite{data,swe}.
+We used 22 model and dataset configurations from Monkey Business, with 10,000 attempts per problem. The released GSM8K split has 127 problems after the removal of an erroneous reference. For SWE-bench Lite, we used the released judgments for 300 issues with a planned 250 attempts each. Crashed attempts count as failures \cite{data,swe}.
 
 \textbf{Coverage estimator.}
-For a problem with \(c\) correct answers among \(n\) attempts, a uniform subset of size \(k\) succeeds with probability \(1-\binom{n-c}{k}/\binom{n}{k}\). We average this probability over problems. Reusing the released judgments keeps the checker and the candidate pool fixed across sample budgets.
+For each problem we compute the probability of drawing at least one correct attempt, then average across problems. If \(c\) of \(n\) attempts are correct, that probability for \(k\) draws without replacement is \(1-\binom{n-c}{k}/\binom{n}{k}\). We use the same released judgments at every budget.
 
 \textbf{Math selection.}
-We compare oracle coverage with plurality over parsed answers using 100 seeded candidate permutations. The MATH parser normalizes numeric and LaTeX forms. The paper additionally checks general symbolic equivalence, so the measured plurality curves are approximate reproductions. The saved reward comparisons use local Qwen scores. The archive includes a CUDA entry point for the paper's original ArmoRM checkpoint.
+We compare coverage with the accuracy of selecting the most frequent parsed answer over 100 seeded candidate orderings. We normalize numbers and LaTeX in MATH answers. The paper also checks general symbolic equivalence, so our voting curves are approximate reproductions. Our reward comparisons use local Qwen scores, and the code includes a CUDA entry point for the paper's ArmoRM checkpoint.
 
 \textbf{Dollar-budget retrospective.}
-The Moatless repository contains June 2024 trajectories and SWE-bench judgments for GPT-4o and Claude 3.5 Sonnet. We joined cost records by issue ID, retaining 290 of the 300 Lite issues with records in both arms. For each cap, we counted a released patch as affordable only if the final trajectory cost fit the cap. The denominator was 290 at every cap. The original runs used different sampling settings and prompt limits \cite{moatless}.
+We matched June 2024 Moatless logs for GPT-4o and Claude 3.5 Sonnet. Both had recorded costs for 290 of the 300 Lite issues. A solve counts at a given cap when the recorded attempt fits the cap and its patch passes the published evaluation. All caps use the same 290 issues. The two original runs used different sampling settings and prompt limits \cite{moatless}.
 
 \newpage
 \section{Paper reproduction results}
@@ -71,7 +71,7 @@ The Moatless repository contains June 2024 trajectories and SWE-bench judgments 
 \begin{center}
 \begin{minipage}{\linewidth}
 \centering
-\captionof{table}{Coverage at the first and last budgets in Figure 1.}
+\captionof{table}{Coverage with one attempt and with the largest budget in Figure 1.}
 \small
 \renewcommand{\arraystretch}{1.13}
 \begin{tabular}{@{}lrrr@{}}
@@ -89,17 +89,17 @@ SWE-bench Lite & 15.87\% & 250 & 56.00\% \\
 \end{center}
 
 \textbf{Model size and compute.}
-We compare the released Llama, Gemma, and Pythia curves and fit \(c(k)=\exp(ak^b)\) on 40 log-spaced budgets. The archive also aligns MATH curves within each family at its best pass@1. For matched compute, we use the paper's per-token approximation \(2(P+2Ld\,t)\) and re-tokenize 128 sampled completions per problem. At about \(10^{15}\) FLOPs, Llama-3-8B and 70B reach 89.19\% and 86.70\% coverage on MATH. On CodeContests, those values are 13.50\% and 17.94\%. Costs depend on the task and the sampled lengths.
+We fit \(c(k)=\exp(ak^b)\) to the released Llama, Gemma, and Pythia curves and align the MATH curves within model families. To compare 8B and 70B models at similar compute, we estimated FLOPs from the paper's per-token formula and re-tokenized 128 completions per problem. At about \(10^{15}\) FLOPs, the 8B model had higher MATH coverage (89.19\% vs.\ 86.70\%). The 70B model had higher CodeContests coverage (17.94\% vs.\ 13.50\%).
 
-\textbf{Selection and verifier reliability.}
-On MATH with Llama-3-8B, moving from 100 to 10,000 attempts raises coverage from 82.90\% to 98.44\%. Plurality rises from 42.00\% to 42.79\%. Excluding 34 flaky SWE-bench issues gives 54.14\% coverage at 250 attempts. The historical API table in the code archive reproduces the totals from the paper's reported costs and attempt counts \cite{brown,swe}.
+\textbf{From coverage to a selected answer.}
+On MATH with Llama-3-8B, raising the budget from 100 to 10,000 attempts increased coverage from 82.90\% to 98.44\%, while voting accuracy moved from 42.00\% to 42.79\%. That gap motivated our first experiment. For SWE-bench Lite, excluding the 34 issues identified as flaky still yields 54.14\% coverage at 250 attempts \cite{brown,swe}.
 
 \newpage
 \section{Team modifications}
 
 \subsection*{Idea 3. Sample more or check better}
 
-We replayed 32 released GSM8K completions per problem over 100 seeded orderings. The baseline spends its cap on candidates and returns the most frequent final answer. The checking policy ranks candidates by Qwen2.5-1.5B-Instruct's \texttt{Yes} minus \texttt{No} logit for each solution. We charge \(0.1925\) Llama decode-token equivalents per Qwen input token using the parameter ratio \(1.54/8\).
+For each GSM8K question, both policies used the same pool of 32 released completions and the same 100 seeded orderings. The baseline draws as many samples as it can afford and votes. The checker spends part of the cap on Qwen2.5-1.5B-Instruct and selects the answer with the highest \texttt{Yes} minus \texttt{No} logit. We estimate the cost of each Qwen input token as \(0.1925\) Llama output tokens using the parameter ratio \(1.54/8\).
 
 \begin{center}
 \begin{minipage}{\linewidth}
@@ -109,11 +109,11 @@ We replayed 32 released GSM8K completions per problem over 100 seeded orderings.
 \end{minipage}
 \end{center}
 
-At cap 1,024, voting scored 85.79\%, best-of-\(N\) scored 79.54\%, and Qwen-weighted voting scored 84.38\%. Voting on the checked pool scored 84.68\%, a drop of 1.11 points. Choosing the highest-scoring solution from that same pool lost a further 5.14 points. At a fixed count of 32, weighted voting gave 88.98\%, ordinary voting 87.40\%, and best-of-\(N\) 75.57\%. The equal-count comparison charges extra judge compute.
+At 1,024 token-equivalents, voting reached 85.79\% and picking Qwen's highest-scoring answer reached 79.54\%, a gap of 6.25 points (paired 95\% interval, 2.72 to 9.97). Voting on the smaller pool the checker could afford gave 84.68\%, so most of the gap came from how the answer was chosen. Weighting each vote by Qwen's score gave 84.38\% at this cap. With all 32 candidates available, weighting reached 88.98\% versus 87.40\% for ordinary voting, with additional judge compute.
 
 \subsection*{Idea 5. Check MATH reasoning steps}
 
-We selected 96 PRM800K solutions with matching final answers on distinct questions \cite{prm}. Human annotations identified a faulty step in 48 chains. The other 48 finished with a solution and received nonnegative ratings at every step. The step judge reads each prefix through the step being graded. A negative margin flags an error.
+We chose 96 PRM800K solutions on distinct questions, all with the correct final answer \cite{prm}. Human annotators marked an error in half. The other half were fully graded and received nonnegative ratings throughout. The whole-solution judge reads each solution once. The step judge reads the reasoning up through each successive step and flags the solution when any step gets a negative score.
 
 \begin{center}
 \small
@@ -128,21 +128,21 @@ Qwen step prefixes & 25/48 & 27/48 & 4,524\\
 \end{tabular}
 \end{center}
 
-Step grading surfaces errors that the matching answer conceals. Its first flag agreed with the human first error in 6 of 48 faulty chains. The prefix checker uses roughly nine times the input tokens of the whole-solution judge and rejects 21 valid chains on this balanced cohort.
+Step grading found 18 more faulty solutions than whole-solution judging and flagged 16 more valid ones. Its first flag matched the human-marked first error in 6 of 48 faulty chains. Reading earlier steps again for every decision used about nine times as many input tokens.
 
 \newpage
 \section{Sampling policies and forecasts}
 
 \textbf{Adaptive stopping and diversity.}
-Stop at a three-vote lead and 75\% support after at least four attempts, with a limit of 32. On GSM8K Llama-3-8B-Instruct, this used 10.24 attempts for 86.55\% accuracy. Fixed 32 gave 86.61\%, and a fixed mixture at the same mean count gave 85.63\%. A 32-attempt replay gave 4.22 distinct parsed answers on average.
+On GSM8K, we stopped after at least four attempts when an answer had at least 75\% support and a three-vote lead, with a limit of 32. This used 10.24 attempts for 86.55\% accuracy. Drawing 32 every time gave 86.61\%, and a 10-or-11-attempt mixture with the same mean count gave 85.63\%. The 32-attempt runs averaged 4.22 distinct parsed answers.
 
 \textbf{Fit the first 100, then forecast.}
-At 10,000 attempts, Llama-3-8B-Instruct forecasts were 97.16\% on MATH and 64.56\% on MiniF2F. Observed coverage was 98.44\% and 48.46\%, respectively. Early MiniF2F coverage overstated later progress.
+We fit the curve to the first 100 attempts and forecast coverage at 10,000. The MATH forecast was 97.16\% against 98.44\% observed. MiniF2F was 64.56\% against 48.46\% observed, a much larger miss.
 
 \textbf{One long attempt or multiple shorter attempts.}
 On 20 matched GSM8K problems with GPT-4o mini, a 384-token allowance split as \(1\times384\), \(2\times192\), or \(4\times96\) gave 100\%, 95\%, and 45\% accuracy. In the shortest arm, 52 of 80 responses lacked an answer marker. The usage-based cost across 140 calls was \$0.02792 \cite{api}.
 
-\section{Equal-dollar SWE-bench Lite}
+\section{Archived SWE-bench Lite costs}
 
 \begin{center}
 \small
@@ -156,11 +156,11 @@ Claude 3.5 Sonnet & 30 (10.34\%) & 79 (27.24\%) & 79 (27.24\%)\\
 \end{tabular}
 \end{center}
 
-Cost records total \$41.23 across 299 GPT-4o issues and \$48.39 across 291 Claude issues. These are Moatless-recorded costs for single attempts. The supplied runner fixes the issue, agent revision, and index across arms and meters provider usage. A 20-issue pilot has a \$12 total ceiling and awaits Voyage retrieval access.
+GPT-4o leads at \$0.10 per issue and Claude leads at \$0.25. Moatless recorded \$41.23 across 299 GPT-4o issues and \$48.39 across 291 Claude issues. The new 20-issue runner uses the same tasks, agent revision, and retrieval index across the two models. Its \$12 pilot awaits Voyage access.
 
 \section{Discussion and reproducibility}
 
-At equal estimated compute, voting benefited from a larger candidate pool and from agreement among candidates. Step checks traded higher fault recall for lower specificity. The hosted allocation pilot uses one snapshot and 20 problems. Model-written test selection (idea 1) remains unmeasured.
+Our compute result applies to one generator, one judge, and a token-based cost estimate. The reasoning cohort was balanced by design, so it measures detection on known cases. Estimating the prevalence of faulty reasoning would require an unfiltered sample. Selecting patches with model-written tests remains a proposal.
 
 The archive \textbf{\nolinkurl{team-28-code.zip}} documents the Python 3.11 setup. From \texttt{code/}, run
 \par
