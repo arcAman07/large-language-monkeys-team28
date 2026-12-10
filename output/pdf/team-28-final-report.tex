@@ -34,6 +34,12 @@
 \vspace{4pt}
 Sanjana Reddy Kasarla, Aman Sharma, and Anish Reddy Konyala
 
+{\small
+\href{https://github.com/arcAman07/large-language-monkeys-team28}{GitHub repository}%
+\enspace\textperiodcentered\enspace
+\href{https://canvasgatechtest.kaf.kaltura.com/media/Team\%2028\%20-\%20Large\%20Language\%20Monkeys\%20-\%20Scaling\%20Inference\%20Compute\%20with\%20Repeated\%20Sampling-\%20Final/1_guy3b74l/421885072}{Final presentation video}\par
+}
+
 \textbf{Abstract.}
 Repeated sampling gives a model more chances to solve a problem and leaves a separate question about which answer to return. We reproduced the paper's coverage curves from its released judgments and ran two experiments on answer selection and verification. On GSM8K, spending the same estimated compute on more samples and voting beat spending part of it on a Qwen verifier. On a set of MATH solutions with correct final answers, checking each step found more errors than judging the whole solution at once. It also flagged more valid solutions and used more input tokens.
 
@@ -164,8 +170,7 @@ Our compute result applies to one generator, one judge, and a token-based cost e
 
 The archive \textbf{\nolinkurl{team-28-code.zip}} documents the Python 3.11 setup. From \texttt{code/}, run
 \par
-\verb|python reproduce.py --verify|\quad
-\href{https://github.com/arcAman07/large-language-monkeys-team28}{GitHub repository}.
+\verb|python reproduce.py --verify|
 
 {\small
 \begin{thebibliography}{9}
